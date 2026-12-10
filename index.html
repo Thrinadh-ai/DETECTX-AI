@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DETECTX AI — Lost Something? Let Intelligence Find It.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <style>
+    /* Interactive Gravity Field & Physics Layer (scoped cleanly inside index.html) */
+    body.gravity-enabled {
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    #gravityCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .gravity-foreground {
+      position: relative;
+      z-index: 2;
+    }
+
+    .gravity-tilt-card {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease;
+      will-change: transform;
+    }
+
+    .gravity-tilt-card:hover {
+      box-shadow: 0 18px 42px -12px rgba(34, 211, 238, 0.28);
+    }
+
+    /* Interactive Hero Gravity Sandbox */
+    .gravity-arena {
+      position: relative;
+      height: 190px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.12), rgba(6, 13, 31, 0.72));
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .gravity-arena-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 120px;
+      height: 120px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1px dashed rgba(34, 211, 238, 0.28);
+      pointer-events: none;
+    }
+
+    .gravity-arena-ring.outer {
+      width: 175px;
+      height: 175px;
+      border-color: rgba(59, 130, 246, 0.2);
+    }
+
+    .gravity-orb {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.38rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(15, 29, 58, 0.88);
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      box-shadow: 0 6px 18px rgba(6, 13, 31, 0.55), 0 0 14px rgba(34, 211, 238, 0.14);
+      cursor: grab;
+      white-space: nowrap;
+      will-change: transform;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .gravity-orb:active,
+    .gravity-orb.dragging {
+      cursor: grabbing;
+      border-color: #22d3ee;
+      box-shadow: 0 10px 24px rgba(34, 211, 238, 0.35);
+      z-index: 5;
+    }
+
+    .gravity-orb i {
+      color: #22d3ee;
+    }
+
+    .gravity-controls .btn {
+      font-size: 0.74rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+    }
+
+    .gravity-controls .btn.active {
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    @media (max-width: 575.98px) {
+      .gravity-arena {
+        height: 170px;
+      }
+      .gravity-orb {
+        font-size: 0.72rem;
+        padding: 0.3rem 0.58rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .gravity-tilt-card {
+        transition: none;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="gravity-enabled">
+  <!-- Interactive Background Gravity Constellation Canvas -->
+  <canvas id="gravityCanvas" aria-hidden="true"></canvas>
+
+  <nav class="navbar navbar-expand-lg border-bottom border-secondary border-opacity-25 py-3 sticky-top gravity-foreground" style="background: rgba(6,13,31,0.84); backdrop-filter: blur(14px);">
+    <div class="container">
+      <a class="navbar-brand fw-bold text-white d-flex align-items-center gap-2" href="{{ url_for('landing') }}">
+        <span class="brand-mark"><i class="bi bi-radar"></i></span>
+        <span>DETECTX <span class="gradient-text">AI</span></span>
+      </a>
+      <button class="navbar-toggler border-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#landingNav" aria-label="Toggle navigation">
+        <i class="bi bi-list text-white"></i>
+      </button>
+      <div class="collapse navbar-collapse" id="landingNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
+          <li class="nav-item"><a class="nav-link text-light" href="#how-it-works">How It Works</a></li>
+          <li class="nav-item"><a class="nav-link text-light" href="#features">Features</a></li>
+          <li class="nav-item"><a class="nav-link text-light" href="#stats">Live Stats</a></li>
+          {% if current_user %}
+            <li class="nav-item"><a class="btn btn-electric" href="{{ url_for('dashboard') }}">Open Dashboard</a></li>
+          {% else %}
+            <li class="nav-item"><a class="btn btn-cyan-outline" href="{{ url_for('auth_page', mode='login') }}">Sign In</a></li>
+            <li class="nav-item"><a class="btn btn-electric" href="{{ url_for('auth_page', mode='register') }}">Get Started</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <section class="py-5 my-lg-4 gravity-foreground">
+    <div class="container py-4">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-6">
+          <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-3 py-2 mb-3">
+            <i class="bi bi-stars me-1"></i>AI-Powered Lost &amp; Found Ecosystem
+          </span>
+          <h1 class="display-4 fw-extrabold mb-3">
+            Lost Something? <span class="gradient-text">Let Intelligence Find It.</span>
+          </h1>
+          <p class="lead text-muted-custom mb-4">
+            DETECTX AI replaces fragmented bulletin boards and manual searching with an end-to-end
+            recovery platform combining weighted algorithmic matching, visual comparison, QR asset tags,
+            Bluetooth proximity tools, and verified ownership handovers.
+          </p>
+          <div class="d-flex flex-wrap gap-3">
+            <a href="{{ url_for('auth_page', mode='register') }}" class="btn btn-electric btn-lg px-4">
+              <i class="bi bi-rocket-takeoff me-2"></i>Launch Recovery Platform
+            </a>
+            <a href="{{ url_for('auth_page', mode='login') }}" class="btn btn-cyan-outline btn-lg px-4">
+              Sign In to Dashboard
+            </a>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="glass-card gravity-tilt-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <span class="small fw-semibold text-info"><i class="bi bi-cpu me-1"></i>GRAVITY RECOVERY ENGINE</span>
+              <div class="gravity-controls d-flex gap-1" role="group" aria-label="Gravity simulation mode">
+                <button type="button" id="btnOrbitMode" class="btn btn-cyan-outline active">Orbit</button>
+                <button type="button" id="btnDropMode" class="btn btn-cyan-outline">Gravity Drop</button>
+                <button type="button" id="btnZeroGMode" class="btn btn-cyan-outline">Zero-G</button>
+              </div>
+            </div>
+
+            <!-- Interactive Physics Arena (drag, toss, orbit, or drop item tags) -->
+            <div id="gravityArena" class="gravity-arena mb-3" aria-label="Interactive gravity item recovery simulation">
+              <div class="gravity-arena-ring"></div>
+              <div class="gravity-arena-ring outer"></div>
+              <div class="gravity-orb" data-label="Smartphone"><i class="bi bi-phone"></i><span>Smartphone</span></div>
+              <div class="gravity-orb" data-label="Laptop"><i class="bi bi-laptop"></i><span>Laptop</span></div>
+              <div class="gravity-orb" data-label="Wallet"><i class="bi bi-wallet2"></i><span>Wallet</span></div>
+              <div class="gravity-orb" data-label="Keys"><i class="bi bi-key"></i><span>Keys</span></div>
+              <div class="gravity-orb" data-label="Watch"><i class="bi bi-smartwatch"></i><span>Watch</span></div>
+              <div class="gravity-orb" data-label="QR Tag"><i class="bi bi-qr-code"></i><span>QR Tag</span></div>
+            </div>
+            <div class="small text-muted-custom mb-3 d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-hand-index-thumb text-info me-1"></i>Drag &amp; toss tags or move cursor to bend the gravity field.</span>
+              <span id="gravityStatusLabel" class="text-info fw-semibold">Orbiting</span>
+            </div>
+
+            <div class="d-flex flex-column gap-2">
+              <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                <div class="fw-semibold"><span class="text-info me-2">01</span>REPORT</div>
+                <div class="small text-muted-custom">Log lost or found belongings via form, photo upload, or EN/TE voice input.</div>
+              </div>
+              <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                <div class="fw-semibold"><span class="text-info me-2">02</span>DETECT &amp; MATCH</div>
+                <div class="small text-muted-custom">7-factor weighted similarity scoring, visual comparison, and Detective Mode proximity tools.</div>
+              </div>
+              <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                <div class="fw-semibold"><span class="text-info me-2">03</span>VERIFY &amp; RECOVER</div>
+                <div class="small text-muted-custom">Private ownership proof reviewed by admins before two-party confirmed handover.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how-it-works" class="py-5 border-top border-secondary border-opacity-25 gravity-foreground">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="fw-bold">How DETECTX AI Works</h2>
+        <p class="text-muted-custom">REPORT → DETECT → MATCH → VERIFY → RECOVER</p>
+      </div>
+      <div class="row g-3 text-center">
+        {% set steps = [
+          ('bi-pencil-square', 'Report', 'Submit lost/found details or convert from your Personal Belongings Vault.'),
+          ('bi-radar', 'Detect', 'Scan compatible BLE trackers via Web Bluetooth or trigger registered device alerts.'),
+          ('bi-intersect', 'Match', 'Algorithmic scoring across name, description, category, brand, colour, location, and date.'),
+          ('bi-shield-lock', 'Verify', 'Private proof-of-ownership notes reviewed securely by platform administrators.'),
+          ('bi-check2-circle', 'Recover', 'Dual owner-finder confirmation marks the asset recovered and updates live analytics.')
+        ] %}
+        {% for icon, title, desc in steps %}
+        <div class="col-md-6 col-lg">
+          <div class="glass-card gravity-tilt-card p-3 h-100">
+            <div class="kpi-icon bg-primary bg-opacity-10 text-info mx-auto mb-3"><i class="bi {{ icon }}"></i></div>
+            <h3 class="h6 fw-bold">{{ title }}</h3>
+            <p class="small text-muted-custom mb-0">{{ desc }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="py-5 border-top border-secondary border-opacity-25 gravity-foreground">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="fw-bold">Platform Capabilities</h2>
+        <p class="text-muted-custom">Built with transparent algorithms, privacy protection, and real-world security.</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+          <div class="glass-card gravity-tilt-card p-4 h-100">
+            <i class="bi bi-cpu fs-3 text-info mb-2 d-block"></i>
+            <h3 class="h5 fw-bold">Weighted Matching Engine</h3>
+            <p class="small text-muted-custom mb-0">Deterministic similarity scoring across 7 fields plus lightweight Pillow color/dHash visual inspection with explainable match reasons.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="glass-card gravity-tilt-card p-4 h-100">
+            <i class="bi bi-broadcast fs-3 text-info mb-2 d-block"></i>
+            <h3 class="h5 fw-bold">Signature Detective Mode</h3>
+            <p class="small text-muted-custom mb-0">Animated radar console, Web Bluetooth compatible-tracker scan, authenticated remote alerts, Web Audio alerts, and AI Search Assistant.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="glass-card gravity-tilt-card p-4 h-100">
+            <i class="bi bi-qr-code fs-3 text-info mb-2 d-block"></i>
+            <h3 class="h5 fw-bold">QR Vault &amp; Privacy Guard</h3>
+            <p class="small text-muted-custom mb-0">Generate printable QR tags for laptops, keys, and wallets. Finders can contact owners through a privacy-preserving relay.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="stats" class="py-5 border-top border-secondary border-opacity-25 gravity-foreground">
+    <div class="container">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+          <h2 class="fw-bold mb-1">Live Database Recovery Statistics</h2>
+          <p class="text-muted-custom small mb-0">Calculated directly from active database records.</p>
+        </div>
+        {% if stats.demo_count > 0 %}
+        <span class="badge bg-warning text-dark">Includes {{ stats.demo_count }} labelled [DEMO] record(s)</span>
+        {% endif %}
+      </div>
+      <div class="row g-3">
+        <div class="col-6 col-md-3">
+          <div class="glass-card gravity-tilt-card p-4 text-center">
+            <div class="kpi-value text-info">{{ stats.total_lost }}</div>
+            <div class="small text-muted-custom mt-1">Lost Reports</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="glass-card gravity-tilt-card p-4 text-center">
+            <div class="kpi-value text-primary">{{ stats.total_found }}</div>
+            <div class="small text-muted-custom mt-1">Found Reports</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="glass-card gravity-tilt-card p-4 text-center">
+            <div class="kpi-value text-warning">{{ stats.potential_matches }}</div>
+            <div class="small text-muted-custom mt-1">AI Matches</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="glass-card gravity-tilt-card p-4 text-center">
+            <div class="kpi-value text-success">{{ stats.recovered }}</div>
+            <div class="small text-muted-custom mt-1">Items Recovered</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="py-4 border-top border-secondary border-opacity-25 text-center small text-muted-custom gravity-foreground">
+    <div class="container">
+      DETECTX AI — Intelligent Lost Object Detection &amp; Recovery Ecosystem. Built with Python, Flask, SQLite/PostgreSQL, and Chart.js.
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ==============================================================
+         1. Ambient 2D Gravity Particle Field (Background Canvas)
+         ============================================================== */
+      const canvas = document.getElementById("gravityCanvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      let width = 0;
+      let height = 0;
+      let particles = [];
+      const pointer = { x: -9999, y: -9999, active: false };
+      const pulses = [];
+
+      function initParticles() {
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const count = width < 768 ? 36 : 68;
+        particles = Array.from({ length: count }, (_, idx) => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: 1.5 + (idx % 3) * 0.9,
+          mass: 1 + (idx % 3) * 0.5,
+          color: idx % 2 === 0 ? "rgba(34, 211, 238, 0.72)" : "rgba(59, 130, 246, 0.72)"
+        }));
+      }
+
+      function stepBackground() {
+        if (!ctx || reducedMotion) return;
+        ctx.clearRect(0, 0, width, height);
+
+        // Update pulse shockwaves
+        for (let i = pulses.length - 1; i >= 0; i--) {
+          pulses[i].r += 6;
+          pulses[i].alpha *= 0.94;
+          if (pulses[i].alpha < 0.03) {
+            pulses.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(pulses[i].x, pulses[i].y, pulses[i].r, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${pulses[i].alpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+
+          // Cursor gravitational pull + orbital swirl
+          if (pointer.active) {
+            const dx = pointer.x - p.x;
+            const dy = pointer.y - p.y;
+            const distSq = dx * dx + dy * dy;
+            const maxRange = 220;
+            if (distSq > 144 && distSq < maxRange * maxRange) {
+              const dist = Math.sqrt(distSq);
+              const pull = (1 - dist / maxRange) * 0.085;
+              p.vx += (dx / dist) * pull - (dy / dist) * (pull * 0.35);
+              p.vy += (dy / dist) * pull + (dx / dist) * (pull * 0.35);
+            }
+          }
+
+          // Gentle velocity damping & bounds wrap
+          p.vx *= 0.988;
+          p.vy *= 0.988;
+          const speed = Math.hypot(p.vx, p.vy);
+          if (speed > 2.6) {
+            p.vx = (p.vx / speed) * 2.6;
+            p.vy = (p.vy / speed) * 2.6;
+          }
+
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < -10) p.x = width + 10;
+          if (p.x > width + 10) p.x = -10;
+          if (p.y < -10) p.y = height + 10;
+          if (p.y > height + 10) p.y = -10;
+
+          // Draw constellation links
+          for (let j = i + 1; j < particles.length; j++) {
+            const q = particles[j];
+            const dx = q.x - p.x;
+            const dy = q.y - p.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 120) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(q.x, q.y);
+              ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - d / 120) * 0.18})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+
+          // Draw particle
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+        }
+
+        requestAnimationFrame(stepBackground);
+      }
+
+      if (canvas && !reducedMotion) {
+        initParticles();
+        window.addEventListener("resize", initParticles);
+        window.addEventListener("pointermove", (e) => {
+          pointer.x = e.clientX;
+          pointer.y = e.clientY;
+          pointer.active = true;
+        }, { passive: true });
+        window.addEventListener("pointerleave", () => {
+          pointer.active = false;
+        });
+        window.addEventListener("pointerdown", (e) => {
+          pulses.push({ x: e.clientX, y: e.clientY, r: 8, alpha: 0.45 });
+        }, { passive: true });
+        requestAnimationFrame(stepBackground);
+      }
+
+      /* ==============================================================
+         2. Interactive Hero Gravity Sandbox (Orbit / Drop / Zero-G + Drag)
+         ============================================================== */
+      const arena = document.getElementById("gravityArena");
+      const statusLabel = document.getElementById("gravityStatusLabel");
+      const btnOrbit = document.getElementById("btnOrbitMode");
+      const btnDrop = document.getElementById("btnDropMode");
+      const btnZeroG = document.getElementById("btnZeroGMode");
+
+      if (arena) {
+        const orbs = Array.from(arena.querySelectorAll(".gravity-orb"));
+        let mode = "orbit"; // "orbit" | "drop" | "zerog"
+        let arenaMouse = { x: 0, y: 0, active: false };
+        let draggedBody = null;
+
+        const bodies = orbs.map((el, i) => {
+          const angle = (i / orbs.length) * Math.PI * 2;
+          return {
+            el,
+            x: 30 + (i % 3) * 95,
+            y: 25 + Math.floor(i / 3) * 65,
+            vx: Math.cos(angle) * 0.8,
+            vy: Math.sin(angle) * 0.8,
+            w: 96,
+            h: 32,
+            angle,
+            orbitRadiusX: 90 + (i % 2) * 45,
+            orbitRadiusY: 46 + (i % 3) * 14,
+            orbitSpeed: 0.009 + (i % 3) * 0.003
+          };
+        });
+
+        function measureBodies() {
+          const rect = arena.getBoundingClientRect();
+          bodies.forEach((b) => {
+            b.w = b.el.offsetWidth || 90;
+            b.h = b.el.offsetHeight || 32;
+            b.x = Math.min(Math.max(8, b.x), Math.max(8, rect.width - b.w - 8));
+            b.y = Math.min(Math.max(8, b.y), Math.max(8, rect.height - b.h - 8));
+          });
+        }
+
+        function setMode(nextMode) {
+          mode = nextMode;
+          [btnOrbit, btnDrop, btnZeroG].forEach((b) => b && b.classList.remove("active"));
+          if (mode === "orbit") {
+            btnOrbit && btnOrbit.classList.add("active");
+            if (statusLabel) statusLabel.textContent = "Orbiting";
+          } else if (mode === "drop") {
+            btnDrop && btnDrop.classList.add("active");
+            if (statusLabel) statusLabel.textContent = "Gravity Drop";
+            bodies.forEach((b) => {
+              b.vx += (Math.random() - 0.5) * 2.2;
+              b.vy -= 1.2;
+            });
+          } else {
+            btnZeroG && btnZeroG.classList.add("active");
+            if (statusLabel) statusLabel.textContent = "Zero-G Drift";
+            bodies.forEach((b) => {
+              b.vx = (Math.random() - 0.5) * 2.4;
+              b.vy = (Math.random() - 0.5) * 2.4;
+            });
+          }
+        }
+
+        btnOrbit && btnOrbit.addEventListener("click", () => setMode("orbit"));
+        btnDrop && btnDrop.addEventListener("click", () => setMode("drop"));
+        btnZeroG && btnZeroG.addEventListener("click", () => setMode("zerog"));
+
+        arena.addEventListener("pointermove", (e) => {
+          const rect = arena.getBoundingClientRect();
+          arenaMouse.x = e.clientX - rect.left;
+          arenaMouse.y = e.clientY - rect.top;
+          arenaMouse.active = true;
+
+          if (draggedBody) {
+            const nextX = arenaMouse.x - draggedBody.w / 2;
+            const nextY = arenaMouse.y - draggedBody.h / 2;
+            draggedBody.vx = (nextX - draggedBody.x) * 0.45;
+            draggedBody.vy = (nextY - draggedBody.y) * 0.45;
+            draggedBody.x = Math.min(Math.max(4, nextX), rect.width - draggedBody.w - 4);
+            draggedBody.y = Math.min(Math.max(4, nextY), rect.height - draggedBody.h - 4);
+          }
+        });
+
+        arena.addEventListener("pointerleave", () => {
+          arenaMouse.active = false;
+        });
+
+        window.addEventListener("pointerup", () => {
+          if (draggedBody) {
+            draggedBody.el.classList.remove("dragging");
+            draggedBody = null;
+          }
+        });
+
+        bodies.forEach((b) => {
+          b.el.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            draggedBody = b;
+            b.el.classList.add("dragging");
+            if (b.el.setPointerCapture) {
+              try { b.el.setPointerCapture(e.pointerId); } catch {}
+            }
+          });
+        });
+
+        function stepArena() {
+          const aw = arena.clientWidth || 320;
+          const ah = arena.clientHeight || 190;
+          const cx = aw / 2;
+          const cy = ah / 2;
+
+          for (let i = 0; i < bodies.length; i++) {
+            const b = bodies[i];
+            if (b !== draggedBody) {
+              if (mode === "orbit" && !reducedMotion) {
+                b.angle += b.orbitSpeed;
+                const rx = Math.min(b.orbitRadiusX, Math.max(40, aw * 0.36));
+                const ry = Math.min(b.orbitRadiusY, Math.max(24, ah * 0.32));
+                const targetX = cx + Math.cos(b.angle) * rx - b.w / 2;
+                const targetY = cy + Math.sin(b.angle) * ry - b.h / 2;
+                b.vx += (targetX - b.x) * 0.04;
+                b.vy += (targetY - b.y) * 0.04;
+                b.vx *= 0.82;
+                b.vy *= 0.82;
+              } else if (mode === "drop") {
+                b.vy += 0.36; // Gravity acceleration
+                b.vx *= 0.992;
+              } else {
+                // Zero-G drift
+                b.vx *= 0.998;
+                b.vy *= 0.998;
+              }
+
+              // Subtle cursor gravitational deflection inside the arena
+              if (arenaMouse.active && !reducedMotion) {
+                const bx = b.x + b.w / 2;
+                const by = b.y + b.h / 2;
+                const dx = arenaMouse.x - bx;
+                const dy = arenaMouse.y - by;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 8 && dist < 110) {
+                  const force = mode === "drop" ? -0.32 : 0.14;
+                  b.vx += (dx / dist) * force;
+                  b.vy += (dy / dist) * force;
+                }
+              }
+
+              b.x += b.vx;
+              b.y += b.vy;
+
+              // Wall & floor bounce physics
+              if (b.x < 6) {
+                b.x = 6;
+                b.vx = Math.abs(b.vx) * 0.78;
+              } else if (b.x + b.w > aw - 6) {
+                b.x = aw - b.w - 6;
+                b.vx = -Math.abs(b.vx) * 0.78;
+              }
+
+              if (b.y < 6) {
+                b.y = 6;
+                b.vy = Math.abs(b.vy) * 0.78;
+              } else if (b.y + b.h > ah - 6) {
+                b.y = ah - b.h - 6;
+                b.vy = -Math.abs(b.vy) * (mode === "drop" ? 0.68 : 0.85);
+                if (mode === "drop" && Math.abs(b.vy) < 0.35) b.vy = 0;
+              }
+            }
+          }
+
+          // Soft orb-to-orb collision separation
+          for (let i = 0; i < bodies.length; i++) {
+            for (let j = i + 1; j < bodies.length; j++) {
+              const a = bodies[i];
+              const b = bodies[j];
+              const ax = a.x + a.w / 2;
+              const ay = a.y + a.h / 2;
+              const bx = b.x + b.w / 2;
+              const by = b.y + b.h / 2;
+              const dx = bx - ax;
+              const dy = by - ay;
+              const overlapX = (a.w + b.w) * 0.45 - Math.abs(dx);
+              const overlapY = (a.h + b.h) * 0.52 - Math.abs(dy);
+              if (overlapX > 0 && overlapY > 0) {
+                const pushX = (dx >= 0 ? 1 : -1) * 0.35;
+                const pushY = (dy >= 0 ? 1 : -1) * 0.35;
+                if (a !== draggedBody) { a.vx -= pushX; a.vy -= pushY; }
+                if (b !== draggedBody) { b.vx += pushX; b.vy += pushY; }
+              }
+            }
+          }
+
+          bodies.forEach((b) => {
+            b.el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px, 0)`;
+          });
+
+          requestAnimationFrame(stepArena);
+        }
+
+        measureBodies();
+        window.addEventListener("resize", measureBodies);
+        requestAnimationFrame(stepArena);
+      }
+
+      /* ==============================================================
+         3. Subtle 3D Gravity Tilt on Desktop Cards
+         ============================================================== */
+      if (!reducedMotion && window.matchMedia("(hover: hover)").matches) {
+        document.querySelectorAll(".gravity-tilt-card").forEach((card) => {
+          card.addEventListener("pointermove", (e) => {
+            const rect = card.getBoundingClientRect();
+            const px = (e.clientX - rect.left) / rect.width - 0.5;
+            const py = (e.clientY - rect.top) / rect.height - 0.5;
+            card.style.transform = `perspective(900px) rotateX(${(-py * 4).toFixed(2)}deg) rotateY(${(px * 4).toFixed(2)}deg) translateY(-2px)`;
+          });
+          card.addEventListener("pointerleave", () => {
+            card.style.transform = "";
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
