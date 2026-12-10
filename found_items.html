@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Found Items{% endblock %}
+{% block page_title %}Found Item Reporting &amp; Search{% endblock %}
+{% block page_subtitle %}Publish found belongings securely without exposing private owner or finder credentials{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="glass-card p-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-box2-heart text-info me-2"></i>Report a Found Item</h2>
+      <form method="POST" action="{{ url_for('create_found_item') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="mb-2">
+          <label for="foundName" class="form-label small fw-semibold">Item Name *</label>
+          <input id="foundName" name="item_name" type="text" class="form-control" required placeholder="e.g. Samsung Black Mobile Phone">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label for="foundCat" class="form-label small fw-semibold">Category *</label>
+            <select id="foundCat" name="category" class="form-select" required>
+              {% for cat in categories %}
+                <option value="{{ cat.name }}">{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="foundColour" class="form-label small fw-semibold">Colour</label>
+            <input id="foundColour" name="colour" type="text" class="form-control" placeholder="e.g. Black">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label for="foundBrand" class="form-label small fw-semibold">Brand (if visible)</label>
+          <input id="foundBrand" name="brand" type="text" class="form-control" placeholder="e.g. Samsung">
+        </div>
+        <div class="mb-2">
+          <label for="foundLocation" class="form-label small fw-semibold">Found Location *</label>
+          <div class="input-group">
+            <input id="foundLocation" name="location" type="text" class="form-control" required placeholder="e.g. Near College Library">
+            <button type="button" class="btn btn-cyan-outline" data-geo-fill title="Use current GPS once"><i class="bi bi-geo-alt"></i></button>
+          </div>
+          <input type="hidden" name="latitude">
+          <input type="hidden" name="longitude">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label for="foundDate" class="form-label small fw-semibold">Found Date *</label>
+            <input id="foundDate" name="found_date" type="date" class="form-control" required>
+          </div>
+          <div class="col-6">
+            <label for="foundTime" class="form-label small fw-semibold">Found Time</label>
+            <input id="foundTime" name="found_time" type="time" class="form-control">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label for="foundDesc" class="form-label small fw-semibold">Public Description *</label>
+          <textarea id="foundDesc" name="description" rows="3" class="form-control" required placeholder="Describe general appearance; avoid posting sensitive personal numbers publicly."></textarea>
+        </div>
+        <div class="mb-2">
+          <label for="foundContact" class="form-label small fw-semibold">Contact Preference</label>
+          <select id="foundContact" name="contact_preference" class="form-select">
+            <option value="In-App Only">In-App Verification Only</option>
+            <option value="Security Desk">Handed to Campus/Building Security</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label for="foundPhoto" class="form-label small fw-semibold">Photograph (PNG/JPG/WEBP, max 5MB)</label>
+          <input id="foundPhoto" name="image" type="file" class="form-control" accept=".png,.jpg,.jpeg,.webp" data-preview-target="foundPreviewImg">
+          <img id="foundPreviewImg" class="item-thumb-lg mt-2 d-none" alt="Found item preview">
+        </div>
+        <button type="submit" class="btn btn-electric w-100">Publish Found Report</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="glass-card p-4 mb-3">
+      <form method="GET" action="{{ url_for('found_items_page') }}" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label for="searchQ" class="form-label small">Keyword / Report ID</label>
+          <input id="searchQ" name="q" class="form-control form-control-sm" value="{{ filters.q }}" placeholder="Phone, Samsung, DX-F...">
+        </div>
+        <div class="col-md-3">
+          <label for="searchCat" class="form-label small">Category</label>
+          <select id="searchCat" name="category" class="form-select form-select-sm">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+              <option value="{{ cat.name }}" {% if filters.category == cat.name %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="searchLoc" class="form-label small">Location</label>
+          <input id="searchLoc" name="location" class="form-control form-control-sm" value="{{ filters.location }}" placeholder="Library, Block A...">
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+          <button type="submit" class="btn btn-sm btn-electric w-100">Filter</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="glass-card p-4">
+      <h2 class="h6 fw-bold mb-3">Found Reports ({{ items|length }})</h2>
+      {% if items %}
+        <div class="d-flex flex-column gap-3">
+          {% for item in items %}
+            <div class="p-3 rounded-3 bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+              <div class="d-flex gap-3">
+                {% if item.image_path %}
+                  <img src="{{ url_for('static', filename=item.image_path) }}" class="item-thumb" alt="{{ item.item_name }}">
+                {% else %}
+                  <div class="item-thumb d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-info"><i class="bi bi-box2-heart fs-4"></i></div>
+                {% endif %}
+                <div class="flex-grow-1">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                      <span class="badge bg-secondary bg-opacity-50 me-1">{{ item.report_code }}</span>
+                      <span class="fw-bold">{{ item.item_name }}</span>
+                    </div>
+                    <span class="status-badge {% if item.status == 'Recovered' %}badge-recovered{% else %}badge-available{% endif %}">{{ item.status }}</span>
+                  </div>
+                  <div class="small text-muted-custom mt-1">
+                    {{ item.category }} {% if item.brand %}• {{ item.brand }}{% endif %} {% if item.colour %}• {{ item.colour }}{% endif %} • Finder: {{ item.finder_username }}
+                  </div>
+                  <div class="small mt-1">{{ item.description }}</div>
+                  <div class="small text-info mt-1"><i class="bi bi-geo-alt me-1"></i>{{ item.location }} • {{ item.found_date }} • {{ item.contact_preference }}</div>
+                  <div class="d-flex flex-wrap gap-2 mt-2">
+                    {% if item.status == 'Available' and item.user_id != current_user.id %}
+                      <button class="btn btn-sm btn-electric" data-bs-toggle="modal" data-bs-target="#claimFoundModal{{ item.id }}">
+                        <i class="bi bi-shield-check me-1"></i>Claim Ownership
+                      </button>
+                    {% endif %}
+                    {% if item.user_id == current_user.id or current_user.role == 'admin' %}
+                      <form method="POST" action="{{ url_for('delete_found_item', item_id=item.id) }}" onsubmit="return confirm('Delete this found report?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="modal fade" id="claimFoundModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog">
+                <form class="modal-content" method="POST" action="{{ url_for('create_claim') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="found_item_id" value="{{ item.id }}">
+                  <div class="modal-header border-secondary border-opacity-25">
+                    <h3 class="modal-title h6 fw-bold">Claim Ownership — {{ item.report_code }}</h3>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body">
+                    <p class="small text-muted-custom">Provide private proof that only the true owner knows. Never shared with other users.</p>
+                    {% if my_lost %}
+                    <div class="mb-3">
+                      <label class="form-label small">Link to Your Lost Report (optional)</label>
+                      <select name="lost_item_id" class="form-select">
+                        <option value="">None</option>
+                        {% for l in my_lost %}
+                          <option value="{{ l.id }}">{{ l.report_code }} — {{ l.item_name }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    {% endif %}
+                    <div class="mb-2">
+                      <label class="form-label small fw-semibold">Private Identifying Details *</label>
+                      <textarea name="private_verification_notes" rows="3" class="form-control" required minlength="8" placeholder="Lock screen wallpaper, serial/IMEI last 4 digits, hidden marks, contents inside..."></textarea>
+                    </div>
+                  </div>
+                  <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="submit" class="btn btn-electric">Submit Private Claim</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted-custom">No found items match your current filter.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

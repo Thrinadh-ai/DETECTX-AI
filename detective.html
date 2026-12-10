@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Detective Mode{% endblock %}
+{% block page_title %}Detective Mode — Signature Console{% endblock %}
+{% block page_subtitle %}Authenticated companion alerts, Web Bluetooth proximity (where supported), audio beacon &amp; AI search assistant{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="glass-card p-4 text-center h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="fw-bold small text-info"><i class="bi bi-radar me-1"></i>LIVE PROXIMITY RADAR</span>
+        <span id="bleSupportStatus" class="status-badge badge-searching">Checking Browser...</span>
+      </div>
+
+      <div class="radar-shell my-3">
+        <canvas id="radarCanvas" width="256" height="256" aria-label="Proximity Radar Visualization"></canvas>
+      </div>
+
+      <div id="detectionStatusText" class="fw-bold mt-2">Idle — Ready to Scan</div>
+      <div class="small text-muted-custom mb-3">Estimated Proximity: <span id="proximityLabel" class="text-info">Not Scanning</span></div>
+
+      <div class="text-start mb-3">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Signal Strength</span>
+          <span id="signalRssiLabel">No signal</span>
+        </div>
+        <div class="progress" style="height: 8px; background: rgba(148,163,184,0.18);">
+          <div id="signalStrengthBar" class="progress-bar bg-info" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 justify-content-center mb-3">
+        <button id="startBleBtn" type="button" class="btn btn-electric btn-sm">
+          <i class="bi bi-bluetooth me-1"></i>Scan Compatible BLE Tracker
+        </button>
+        <button id="startDemoModeBtn" type="button" class="btn btn-sm btn-outline-warning">
+          <i class="bi bi-play-circle me-1"></i>Demo Simulation Mode
+        </button>
+        <button id="stopScanBtn" type="button" class="btn btn-sm btn-outline-danger">
+          <i class="bi bi-stop-circle me-1"></i>Stop
+        </button>
+      </div>
+
+      <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 text-start">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-bold"><i class="bi bi-volume-up-fill text-info me-1"></i>Audio Alert System</span>
+          <span id="audioStatusBadge" class="badge bg-secondary">Stopped</span>
+        </div>
+        <div class="row g-2 align-items-center">
+          <div class="col-6">
+            <label for="audioPattern" class="form-label small mb-1">Pattern</label>
+            <select id="audioPattern" class="form-select form-select-sm">
+              <option value="sonar">Sonar Ping</option>
+              <option value="pulse">Dual Pulse</option>
+              <option value="urgent">Urgent Beacon</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="audioVolume" class="form-label small mb-1">Volume</label>
+            <input id="audioVolume" type="range" class="form-range" min="0" max="100" value="45">
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-2">
+          <button type="button" class="btn btn-sm btn-cyan-outline" onclick="startAudioAlert()">Test Sound</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="stopAudioAlert()">Stop Sound</button>
+          <button id="toggleMuteBtn" type="button" class="btn btn-sm btn-outline-secondary ms-auto"><i class="bi bi-volume-up me-1"></i>Mute</button>
+        </div>
+      </div>
+      <div class="small text-muted-custom mt-2">
+        Note: Web Bluetooth requires browser &amp; OS hardware support and user permission. Arbitrary personal devices are never scanned. Use <strong>Demo Simulation Mode</strong> when hardware is unavailable.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="glass-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-1"><i class="bi bi-phone-vibrate text-info me-2"></i>Mode A: Authenticated Remote Device Alert</h2>
+      <p class="small text-muted-custom mb-3">
+        Only works for your own pre-registered compatible companion app or supported tracker with active consent and network reachability. Ordinary websites cannot ring arbitrary phones.
+      </p>
+      <form id="registerDeviceForm" class="row g-2 mb-3">
+        <div class="col-md-4">
+          <input name="device_name" class="form-control form-control-sm" required placeholder="Device Name (e.g. My Pixel 8)">
+        </div>
+        <div class="col-md-3">
+          <select name="device_type" class="form-select form-select-sm">
+            <option value="Companion Smartphone">Companion Smartphone</option>
+            <option value="BLE Key Tracker">BLE Key Tracker</option>
+            <option value="Smartwatch Companion">Smartwatch Companion</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <input name="tracker_id" class="form-control form-control-sm" required placeholder="Tracker / Companion ID">
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-sm btn-electric w-100">Register</button>
+        </div>
+        <div class="col-12">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="alert_consent" id="consentCheck" checked>
+            <label class="form-check-label small text-muted-custom" for="consentCheck">I grant explicit consent to dispatch authenticated alerts to this device.</label>
+          </div>
+        </div>
+      </form>
+
+      {% if devices %}
+        <div class="table-responsive">
+          <table class="table table-sm table-custom align-middle mb-0">
+            <thead><tr><th>Device</th><th>Type</th><th>Tracker ID</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              {% for dev in devices %}
+                <tr>
+                  <td class="fw-semibold">{{ dev.device_name }}</td>
+                  <td class="small">{{ dev.device_type }}</td>
+                  <td><code>{{ dev.tracker_id }}</code></td>
+                  <td class="small text-info">{{ dev.last_status }}</td>
+                  <td>
+                    <button type="button" class="btn btn-sm btn-cyan-outline" onclick="triggerDeviceAlert({{ dev.id }})">
+                      <i class="bi bi-bell me-1"></i>Send Alert
+                    </button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="small text-muted-custom">No companion devices registered yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="glass-card p-4">
+      <h2 class="h6 fw-bold mb-2"><i class="bi bi-robot text-info me-2"></i>Mode C: AI Search Assistant &amp; Smart Location</h2>
+      <div class="d-flex flex-wrap gap-1 mb-2">
+        <button type="button" class="btn btn-sm btn-cyan-outline" data-assistant-prompt="Where was my item last reported?">Where was my item last reported?</button>
+        <button type="button" class="btn btn-sm btn-cyan-outline" data-assistant-prompt="Are there similar found items?">Similar found items?</button>
+        <button type="button" class="btn btn-sm btn-cyan-outline" data-assistant-prompt="What should I do if I lost my phone?">Lost phone steps</button>
+        <button type="button" class="btn btn-sm btn-cyan-outline" data-assistant-prompt="How do I verify ownership?">Verify ownership</button>
+      </div>
+      <form id="assistantForm" class="input-group mb-3">
+        <input id="assistantQueryInput" type="text" class="form-control" placeholder="Ask about your lost reports, nearby found items, or recovery steps...">
+        <button type="submit" class="btn btn-electric">Ask AI</button>
+      </form>
+      <div id="assistantReplyBox" class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 small">
+        Ready. Ask a question above to query your live database records.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-geo-alt-fill text-info me-2"></i>Smart Location Assistance</h2>
+      {% if my_lost %}
+        <div class="mb-3">
+          <div class="small fw-semibold mb-2">Your Lost Item Locations:</div>
+          {% for l in my_lost %}
+            <div class="d-flex justify-content-between align-items-center p-2 mb-1 rounded bg-dark bg-opacity-25 small">
+              <span><strong>{{ l.report_code }}</strong> — {{ l.item_name }} ({{ l.location }})</span>
+              {% if l.latitude and l.longitude %}
+                <a class="btn btn-sm btn-cyan-outline" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ l.latitude }}&mlon={{ l.longitude }}#map=16/{{ l.latitude }}/{{ l.longitude }}">Open Map</a>
+              {% else %}
+                <a class="btn btn-sm btn-cyan-outline" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query={{ l.location|urlencode }}">Search Map</a>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <div class="small fw-semibold mb-2">Recent Found Locations:</div>
+      {% if found_locations %}
+        {% for f in found_locations[:5] %}
+          <div class="small text-muted-custom mb-1">• {{ f.report_code }} ({{ f.item_name }}): <span class="text-info">{{ f.location }}</span> on {{ f.found_date }}</div>
+        {% endfor %}
+      {% else %}
+        <div class="small text-muted-custom">No found item locations available yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-clock-history text-info me-2"></i>Detection Search History</h2>
+      {% if sessions %}
+        <div class="table-responsive">
+          <table class="table table-sm table-custom small mb-0">
+            <thead><tr><th>Mode</th><th>Target</th><th>Proximity</th><th>Status</th><th>Time</th></tr></thead>
+            <tbody>
+              {% for s in sessions %}
+                <tr>
+                  <td><code>{{ s.mode }}</code></td>
+                  <td>{{ s.target_label or s.lost_item_name or 'N/A' }}</td>
+                  <td>{{ s.proximity_estimate or '—' }}</td>
+                  <td><span class="status-badge badge-match">{{ s.status }}</span></td>
+                  <td class="text-muted-custom">{{ s.created_at }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="small text-muted-custom">No detection sessions logged yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/detective.js') }}"></script>
+{% endblock %}

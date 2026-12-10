@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Community Network{% endblock %}
+{% block page_title %}Community Recovery Network{% endblock %}
+{% block page_subtitle %}Public lost &amp; found feed (privacy-protected), community contributors, and thank-you notes{% endblock %}
+
+{% block content %}
+<div class="glass-card p-3 mb-4">
+  <form method="GET" action="{{ url_for('community_page') }}" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label for="commCat" class="form-label small">Category</label>
+      <select id="commCat" name="category" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.name }}" {% if filters.category == cat.name %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5">
+      <label for="commLoc" class="form-label small">Nearby Location Search</label>
+      <input id="commLoc" name="location" class="form-control form-control-sm" value="{{ filters.location }}" placeholder="Search campus, metro, street...">
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-sm btn-electric w-100">Search Community</button>
+    </div>
+  </form>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <div class="glass-card p-3 h-100">
+          <h2 class="h6 fw-bold mb-3 text-danger">Public Lost Listings</h2>
+          {% for item in public_lost %}
+            <div class="p-2 mb-2 rounded bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+              <div class="d-flex justify-content-between">
+                <strong class="small">{{ item.item_name }}</strong>
+                <span class="badge bg-secondary">{{ item.report_code }}</span>
+              </div>
+              <div class="small text-muted-custom">{{ item.category }} • {{ item.location }} • {{ item.lost_date }}</div>
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span class="small text-info">By {{ item.username }}</span>
+                <form method="POST" action="{{ url_for('flag_listing') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="target_type" value="lost">
+                  <input type="hidden" name="target_id" value="{{ item.id }}">
+                  <button type="submit" class="btn btn-link btn-sm text-warning p-0 text-decoration-none">Report</button>
+                </form>
+              </div>
+            </div>
+          {% else %}
+            <div class="small text-muted-custom">No matching public lost reports.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="glass-card p-3 h-100">
+          <h2 class="h6 fw-bold mb-3 text-info">Public Found Listings</h2>
+          {% for item in public_found %}
+            <div class="p-2 mb-2 rounded bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+              <div class="d-flex justify-content-between">
+                <strong class="small">{{ item.item_name }}</strong>
+                <span class="badge bg-secondary">{{ item.report_code }}</span>
+              </div>
+              <div class="small text-muted-custom">{{ item.category }} • {{ item.location }} • {{ item.found_date }}</div>
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span class="small text-info">Finder: {{ item.username }}</span>
+                <form method="POST" action="{{ url_for('flag_listing') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="target_type" value="found">
+                  <input type="hidden" name="target_id" value="{{ item.id }}">
+                  <button type="submit" class="btn btn-link btn-sm text-warning p-0 text-decoration-none">Report</button>
+                </form>
+              </div>
+            </div>
+          {% else %}
+            <div class="small text-muted-custom">No matching public found reports.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="glass-card p-3 mb-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-trophy text-warning me-2"></i>Top Community Contributors</h2>
+      {% if contributors %}
+        {% for c in contributors %}
+          <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-25">
+            <span>{{ c.username }}</span>
+            <span class="badge bg-primary">{{ c.found_count }} found</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="small text-muted-custom">No contributor stats yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="glass-card p-3">
+      <h2 class="h6 fw-bold mb-2"><i class="bi bi-heart-fill text-danger me-2"></i>Thank-You Wall</h2>
+      <form method="POST" action="{{ url_for('post_thank_you') }}" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <textarea name="message" rows="2" class="form-control form-control-sm mb-2" required minlength="5" placeholder="Thank someone who helped recover an item..."></textarea>
+        <button type="submit" class="btn btn-sm btn-electric w-100">Post Thank-You</button>
+      </form>
+      {% for t in thank_yous %}
+        <div class="p-2 mb-2 rounded bg-dark bg-opacity-25 small">
+          <div class="fw-semibold text-info">{{ t.username }}</div>
+          <div>{{ t.message }}</div>
+        </div>
+      {% else %}
+        <div class="small text-muted-custom">Be the first to share a recovery thank-you note!</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

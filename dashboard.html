@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Recovery Command Dashboard{% endblock %}
+{% block page_subtitle %}Real-time statistics calculated directly from database records{% endblock %}
+
+{% block content %}
+{% if kpis.has_demo %}
+<div class="alert alert-warning d-flex align-items-center justify-content-between py-2 mb-3">
+  <span class="small"><i class="bi bi-info-circle me-2"></i>Records prefixed with <strong>[DEMO]</strong> are clearly labelled demonstration data.</span>
+</div>
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('lost_items_page') }}" class="btn btn-electric"><i class="bi bi-plus-circle me-1"></i>Report Lost Item</a>
+  <a href="{{ url_for('found_items_page') }}" class="btn btn-cyan-outline"><i class="bi bi-box2-heart me-1"></i>Report Found Item</a>
+  <a href="{{ url_for('detective_mode') }}" class="btn btn-cyan-outline"><i class="bi bi-broadcast-pin me-1"></i>Open Detective Mode</a>
+  <a href="{{ url_for('vault_page') }}" class="btn btn-cyan-outline"><i class="bi bi-qr-code me-1"></i>Register QR Tag</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted-custom">Lost Items</div>
+          <div class="kpi-value mt-1">{{ kpis.total_lost }}</div>
+        </div>
+        <span class="kpi-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-exclamation-triangle"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted-custom">Found Items</div>
+          <div class="kpi-value mt-1">{{ kpis.total_found }}</div>
+        </div>
+        <span class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-box-seam"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted-custom">Potential Matches</div>
+          <div class="kpi-value mt-1 text-info">{{ kpis.potential_matches }}</div>
+        </div>
+        <span class="kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-cpu"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted-custom">Recovered</div>
+          <div class="kpi-value mt-1 text-success">{{ kpis.recovered_items }}</div>
+        </div>
+        <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check2-circle"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted-custom">Pending Claims</div>
+          <div class="kpi-value mt-1 text-warning">{{ kpis.pending_claims }}</div>
+        </div>
+        <span class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-shield-exclamation"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted-custom">Active Detection</div>
+          <div class="kpi-value mt-1">{{ kpis.active_sessions }}</div>
+        </div>
+        <span class="kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-radar"></i></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Recovery Activity Over Time</h2>
+      <canvas id="recoveryActivityChart" height="115"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Category Distribution</h2>
+      <canvas id="categoryDistributionChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="glass-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Recent Lost Reports</h2>
+        <a href="{{ url_for('lost_items_page') }}" class="small">View All</a>
+      </div>
+      {% if recent_lost %}
+        {% for item in recent_lost %}
+          <div class="p-2 mb-2 rounded-3 bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold small">{{ item.item_name }}</span>
+              <span class="status-badge badge-lost">{{ item.status }}</span>
+            </div>
+            <div class="small text-muted-custom">{{ item.report_code }} • {{ item.location }} • {{ item.lost_date }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted-custom mb-0">No lost reports recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="glass-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Recent Found Reports</h2>
+        <a href="{{ url_for('found_items_page') }}" class="small">View All</a>
+      </div>
+      {% if recent_found %}
+        {% for item in recent_found %}
+          <div class="p-2 mb-2 rounded-3 bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold small">{{ item.item_name }}</span>
+              <span class="status-badge badge-available">{{ item.status }}</span>
+            </div>
+            <div class="small text-muted-custom">{{ item.report_code }} • {{ item.location }} • {{ item.found_date }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted-custom mb-0">No found reports recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="glass-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Recent AI Matches</h2>
+        <a href="{{ url_for('matches_page') }}" class="small">Review</a>
+      </div>
+      {% if recent_matches %}
+        {% for m in recent_matches %}
+          <div class="p-2 mb-2 rounded-3 bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold small">{{ m.lost_code }} ↔ {{ m.found_code }}</span>
+              <span class="status-badge badge-match">{{ m.total_score }}%</span>
+            </div>
+            <div class="small text-muted-custom">{{ m.lost_name }} ↔ {{ m.found_name }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted-custom mb-0">No AI matches detected yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

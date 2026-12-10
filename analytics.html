@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Recovery Analytics{% endblock %}
+{% block page_title %}Recovery Analytics{% endblock %}
+{% block page_subtitle %}Live metrics computed strictly from real database records{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="glass-card p-3">
+      <div class="small text-muted-custom">Total Reports</div>
+      <div id="statTotalReports" class="kpi-value mt-1">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card p-3">
+      <div class="small text-muted-custom">Recovered Items</div>
+      <div id="statRecoveredItems" class="kpi-value text-success mt-1">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card p-3">
+      <div class="small text-muted-custom">Recovery Rate</div>
+      <div id="statRecoveryPct" class="kpi-value text-info mt-1">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card p-3">
+      <div class="small text-muted-custom">Avg Recovery Time</div>
+      <div id="statAvgRecoveryTime" class="h5 fw-bold mt-2 mb-0">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Monthly Reports &amp; Recoveries</h2>
+      <canvas id="recoveryActivityChart" height="120"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Most Reported Categories</h2>
+      <canvas id="categoryDistributionChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="glass-card p-4">
+  <h2 class="h6 fw-bold mb-3">Community Contribution Statistics</h2>
+  <ul id="analyticsContributors" class="list-group list-group-flush"></ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

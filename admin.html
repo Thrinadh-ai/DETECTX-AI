@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Admin Control Center{% endblock %}
+{% block page_title %}Admin Control Center{% endblock %}
+{% block page_subtitle %}Role-protected governance for ownership claims, listings, categories, users, and activity logs{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md"><div class="glass-card p-3"><div class="small text-muted-custom">Users</div><div class="kpi-value">{{ stats.users }}</div></div></div>
+  <div class="col-6 col-md"><div class="glass-card p-3"><div class="small text-muted-custom">Lost</div><div class="kpi-value">{{ stats.lost }}</div></div></div>
+  <div class="col-6 col-md"><div class="glass-card p-3"><div class="small text-muted-custom">Found</div><div class="kpi-value">{{ stats.found }}</div></div></div>
+  <div class="col-6 col-md"><div class="glass-card p-3"><div class="small text-muted-custom">Pending Claims</div><div class="kpi-value text-warning">{{ stats.pending_claims }}</div></div></div>
+  <div class="col-6 col-md"><div class="glass-card p-3"><div class="small text-muted-custom">Recovered</div><div class="kpi-value text-success">{{ stats.recovered }}</div></div></div>
+</div>
+
+<div class="glass-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0">Ownership Claims Review Queue</h2>
+    <form method="POST" action="{{ url_for('admin_seed_demo') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-sm btn-cyan-outline">Load [DEMO] Sample Records</button>
+    </form>
+  </div>
+  {% if claims %}
+    <div class="d-flex flex-column gap-3">
+      {% for c in claims %}
+        <div class="p-3 rounded-3 bg-dark bg-opacity-25 border border-secondary border-opacity-25">
+          <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+              <span class="badge bg-secondary me-1">{{ c.claim_code }}</span>
+              <strong>{{ c.claimant_username }}</strong> claims <strong>{{ c.found_code }} ({{ c.found_name }})</strong>
+              {% if c.lost_code %}<span class="small text-muted-custom">• Linked Lost: {{ c.lost_code }}</span>{% endif %}
+            </div>
+            <span class="status-badge {% if c.status == 'Pending' %}badge-pending{% elif c.status == 'Approved' %}badge-match{% elif c.status == 'Handover Confirmed' %}badge-recovered{% else %}badge-lost{% endif %}">{{ c.status }}</span>
+          </div>
+          <div class="small mt-2 p-2 rounded bg-dark bg-opacity-50"><strong>Private Verification Notes:</strong> {{ c.private_verification_notes }}</div>
+          {% if c.status == 'Pending' %}
+            <form method="POST" action="{{ url_for('admin_review_claim', claim_id=c.id) }}" class="row g-2 mt-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="col-md-7">
+                <input name="admin_notes" class="form-control form-control-sm" placeholder="Optional review notes / handover desk instruction">
+              </div>
+              <div class="col-md-5 d-flex gap-2">
+                <button name="decision" value="Approved" type="submit" class="btn btn-sm btn-success flex-grow-1">Approve</button>
+                <button name="decision" value="Rejected" type="submit" class="btn btn-sm btn-danger flex-grow-1">Reject</button>
+              </div>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="small text-muted-custom">No ownership claims to review.</div>
+  {% endif %}
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Flagged / Suspicious Listings</h2>
+      {% if flagged %}
+        {% for f in flagged %}
+          <div class="p-2 mb-2 rounded bg-dark bg-opacity-25 small">
+            <div><strong>{{ f.target_type|upper }} #{{ f.target_id }}</strong> flagged by {{ f.username }} — {{ f.reason }} ({{ f.status }})</div>
+            {% if f.status == 'Open' %}
+              <form method="POST" action="{{ url_for('admin_resolve_flag', report_id=f.id) }}" class="d-flex gap-2 mt-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button name="action" value="remove_listing" class="btn btn-sm btn-danger">Hide Listing</button>
+                <button name="action" value="dismiss" class="btn btn-sm btn-outline-secondary">Dismiss</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="small text-muted-custom">No flagged listings.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Manage Categories</h2>
+      <form method="POST" action="{{ url_for('admin_add_category') }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="col-6"><input name="name" class="form-control form-control-sm" required placeholder="New Category Name"></div>
+        <div class="col-4"><input name="icon" class="form-control form-control-sm" value="bi-tag" placeholder="bi-tag"></div>
+        <div class="col-2"><button class="btn btn-sm btn-electric w-100">Add</button></div>
+      </form>
+      <div class="d-flex flex-wrap gap-2">
+        {% for cat in all_categories %}
+          <span class="badge bg-primary bg-opacity-25 border border-primary border-opacity-25 px-2 py-1">
+            <i class="bi {{ cat.icon }} me-1"></i>{{ cat.name }}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Registered Users ({{ users|length }})</h2>
+      <div class="table-responsive">
+        <table class="table table-sm table-custom small mb-0">
+          <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for u in users %}
+              <tr>
+                <td>{{ u.username }}</td>
+                <td>{{ u.email }}</td>
+                <td><span class="badge bg-secondary">{{ u.role }}</span></td>
+                <td>{{ 'Active' if u.is_active else 'Inactive' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Recent Application Activity</h2>
+      <div class="table-responsive" style="max-height: 260px;">
+        <table class="table table-sm table-custom small mb-0">
+          <thead><tr><th>Action</th><th>User</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for l in logs %}
+              <tr>
+                <td><code>{{ l.action }}</code></td>
+                <td>{{ l.username or 'System' }}</td>
+                <td>{{ l.details }}</td>
+                <td class="text-muted-custom">{{ l.created_at }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
